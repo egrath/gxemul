@@ -1321,12 +1321,26 @@ DEVICE_ACCESS(dec21143)
 				/*  A must-be-one bit.  */
 				idata &= ~0x02000000;
 			}
+
 			if (idata & OPMODE_ST) {
-				idata &= ~OPMODE_ST;
-			} else {
-				/*  Turned off TX? Then idle:  */
-				d->reg[CSR_STATUS/8] |= STATUS_TPS;
+			    idata &= ~OPMODE_ST;
+			} else if (oldreg & OPMODE_ST) {
+				/*
+				 *  Generate a Transmit Process Stopped (TPS) event only
+				 *  when transmission transitions from enabled to disabled.
+				 *
+				 *  Writing CSR6 with the ST bit already cleared must not
+				 *  generate another TPS event. Otherwise, software
+				 *  initializing an already stopped controller may cause
+				 *  a spurious interrupt when enabling interrupts in CSR7.
+				 *
+				 *  This can result in a persistent level-triggered
+				 *  interrupt during a warm reboot, as observed with
+				 *  OpenVMS AXP on Avanti machines.
+				 */
+ 			    d->reg[CSR_STATUS/8] |= STATUS_TPS;
 			}
+
 			if (idata & OPMODE_SR) {
 				idata &= ~OPMODE_SR;
 			} else {
